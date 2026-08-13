@@ -1,0 +1,14 @@
+{
+  "identifier": "desktop-shortcuts",
+  "description": "Allow the trusted Sainomok site to control only the main desktop window shortcuts.",
+  "windows": ["main"],
+  "platforms": ["macOS", "windows"],
+  "remote": {
+    "urls": ["https://samok-fourline.exact-dove-3008.chatgpt.site/*"]
+  },
+  "permissions": [
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-close"
+  ]
+}
