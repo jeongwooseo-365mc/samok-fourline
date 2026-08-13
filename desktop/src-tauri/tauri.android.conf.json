@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "사인오목",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "사인오목 — FOUR MAN OMOK",
+        "url": "https://samok-fourline.exact-dove-3008.chatgpt.site",
+        "fullscreen": true,
+        "decorations": false,
+        "resizable": true
+      }
+    ]
+  },
+  "bundle": {
+    "targets": "all",
+    "category": "BoardGame",
+    "android": {
+      "minSdkVersion": 24,
+      "versionCode": 1001
+    }
+  }
+}

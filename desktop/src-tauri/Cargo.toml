@@ -1,0 +1,20 @@
+[package]
+name = "sainomok-four-man-omok"
+version = "0.1.0"
+description = "사인오목 설치형 클라이언트"
+authors = ["Four Man Omok"]
+edition = "2021"
+
+[lib]
+name = "sainomok_four_man_omok_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]

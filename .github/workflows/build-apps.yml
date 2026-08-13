@@ -1,0 +1,256 @@
+name: Build Sainomok Android, Windows, and macOS Apps
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-wrapper:
+    name: Verify Tauri wrapper
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Tauri dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Verify app configuration
+        working-directory: desktop
+        run: npm run verify
+
+      - name: Generate platform icons
+        working-directory: desktop
+        run: npm run prepare:icons
+
+  build-windows:
+    name: Build Windows NSIS installer
+    needs: verify-wrapper
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install Tauri dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Generate platform icons
+        working-directory: desktop
+        run: npm run prepare:icons
+
+      - name: Build Windows setup
+        working-directory: desktop
+        run: npm run build:windows
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sainomok-Windows-Setup
+          path: desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 30
+
+  build-android:
+    name: Build Android phone and tablet APK
+    needs: verify-wrapper
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Rust with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Preserve Android install signature
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: sainomok-android-debug-signing-v1
+
+      - name: Prepare Android install signature
+        shell: bash
+        run: |
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            mkdir -p "$HOME/.android"
+            keytool -genkeypair -noprompt \
+              -keystore "$HOME/.android/debug.keystore" \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -dname "CN=Sainomok Android,O=Four Man Omok,C=KR" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000
+          fi
+
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+
+      - name: Select Android NDK
+        run: echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Install Tauri dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Generate platform icons
+        working-directory: desktop
+        run: npm run prepare:icons
+
+      - name: Initialize Android project and apply device policies
+        working-directory: desktop
+        run: npm run init:android
+
+      - name: Verify generated Android policy
+        shell: bash
+        run: |
+          grep -R 'android:screenOrientation="sensorLandscape"' desktop/src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          grep -R 'android:windowSoftInputMode="adjustPan"' desktop/src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          grep -R 'BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE' desktop/src-tauri/gen/android/app/src/main/java
+
+      - name: Build optimized Android APK
+        working-directory: desktop
+        run: npm run build:android
+
+      - name: Align, sign, and verify Android APK
+        shell: bash
+        run: |
+          apk_path=$(find desktop/src-tauri/gen/android/app/build/outputs/apk -type f -name '*release*.apk' -print -quit)
+          test -n "$apk_path"
+          build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          test -n "$build_tools"
+          mkdir -p desktop/dist
+          "$build_tools/zipalign" -f 4 "$apk_path" desktop/dist/sainomok-aligned.apk
+          "$build_tools/apksigner" sign \
+            --ks "$HOME/.android/debug.keystore" \
+            --ks-key-alias androiddebugkey \
+            --ks-pass pass:android \
+            --key-pass pass:android \
+            --out desktop/dist/Sainomok-Android-Phone-Tablet.apk \
+            desktop/dist/sainomok-aligned.apk
+          "$build_tools/apksigner" verify --verbose desktop/dist/Sainomok-Android-Phone-Tablet.apk
+
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sainomok-Android-Phone-Tablet-APK
+          path: desktop/dist/Sainomok-Android-Phone-Tablet.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  build-macos:
+    name: Build universal macOS app
+    needs: verify-wrapper
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Install Rust with macOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Install Tauri dependencies
+        working-directory: desktop
+        run: npm ci
+
+      - name: Generate platform icons
+        working-directory: desktop
+        run: npm run prepare:icons
+
+      - name: Build universal macOS app
+        working-directory: desktop
+        run: npm run build:macos
+
+      - name: Verify and package macOS app
+        working-directory: desktop
+        shell: bash
+        run: |
+          set -euo pipefail
+          app_path=$(find src-tauri/target/universal-apple-darwin/release/bundle/macos -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$app_path"
+          binary_path=$(find "$app_path/Contents/MacOS" -maxdepth 1 -type f -print -quit)
+          test -n "$binary_path"
+          test -x "$binary_path"
+          architectures=$(/usr/bin/lipo -archs "$binary_path")
+          [[ "$architectures" == *arm64* ]]
+          [[ "$architectures" == *x86_64* ]]
+          /usr/bin/codesign --verify --deep --strict "$app_path"
+          mkdir -p dist
+          /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
+            "$app_path" \
+            dist/Sainomok-macOS-Universal.app.zip
+          /usr/bin/unzip -t dist/Sainomok-macOS-Universal.app.zip
+
+      - name: Upload macOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sainomok-macOS-Universal-App
+          path: desktop/dist/Sainomok-macOS-Universal.app.zip
+          if-no-files-found: error
+          retention-days: 30

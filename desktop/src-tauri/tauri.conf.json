@@ -1,0 +1,57 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "사인오목",
+  "version": "0.1.0",
+  "identifier": "com.sainomok.fourmanomok",
+  "build": {
+    "devUrl": "https://samok-fourline.exact-dove-3008.chatgpt.site",
+    "frontendDist": "https://samok-fourline.exact-dove-3008.chatgpt.site"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "사인오목 — FOUR MAN OMOK",
+        "url": "https://samok-fourline.exact-dove-3008.chatgpt.site",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 960,
+        "minHeight": 600,
+        "center": true,
+        "resizable": true,
+        "fullscreen": true,
+        "decorations": true,
+        "visible": true,
+        "focus": true
+      }
+    ]
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "category": "BoardGame",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "publisher": "Four Man Omok",
+    "shortDescription": "네 사람이 함께 두는 온라인 전략 오목",
+    "longDescription": "사인오목 FOUR MAN OMOK의 Windows, Android, macOS 설치형 클라이언트입니다.",
+    "windows": {
+      "nsis": {
+        "displayLanguageSelector": false,
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "languages": [
+          "Korean",
+          "English"
+        ]
+      }
+    }
+  }
+}
