@@ -240,6 +240,7 @@ jobs:
           architectures=$(/usr/bin/lipo -archs "$binary_path")
           [[ "$architectures" == *arm64* ]]
           [[ "$architectures" == *x86_64* ]]
+          /usr/bin/codesign --force --deep --sign - "$app_path"
           /usr/bin/codesign --verify --deep --strict "$app_path"
           mkdir -p dist
           /usr/bin/ditto -c -k --sequesterRsrc --keepParent \
